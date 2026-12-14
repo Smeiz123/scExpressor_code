@@ -1,0 +1,31 @@
+{
+  "rna": {
+    "d_model": 512,
+    "nhead": 8,
+    "d_hid": 512,
+    "nlayers": 12,
+    "nlayers_cls": 3,
+    "dropout": 0.2,
+    "pad_token": "<pad>"
+  },
+  "adt": {
+    "num_tokens2": 387,
+    "adt_max_seq_len": 387,
+    "embed_dim": 512,
+    "depth": 6,
+    "use_gnn": true
+  },
+  "inference": {
+    "max_gene_sequence_length": 3001,
+    "adt_mask_value": -1,
+    "batch_size": 1,
+    "seed": 42,
+    "pad_value": -2
+  },
+  "assets": {
+    "gene_vocabulary": "../preprocess/vocab.json",
+    "adt_vocabulary": "../preprocess/adt_vocabulary.pickle",
+    "ppi_edges": "gnn_edges.txt",
+    "adt_name_mapping": "../preprocess/adt_name_mapping.pickle"
+  }
+}

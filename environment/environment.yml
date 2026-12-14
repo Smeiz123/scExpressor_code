@@ -1,0 +1,28 @@
+name: scExpressor
+channels:
+  - conda-forge
+dependencies:
+  - python=3.10.18
+  - pip
+  - patch
+  - ipykernel=6.30.1
+  - pip:
+      - anndata==0.11.3
+      - datasets==2.21.0
+      - einops==0.8.1
+      - h5py==3.12.1
+      - igraph==0.11.9
+      - leidenalg==0.10.2
+      - matplotlib==3.6.3
+      - networkx==3.4.2
+      - numba==0.60.0
+      - numpy==1.26.4
+      - pandas==2.2.3
+      - scanpy==1.10.4
+      - scib==1.1.7
+      - scikit-learn==1.6.1
+      - scikit-misc==0.5.1
+      - scipy==1.11.4
+      - seaborn==0.13.2
+      - tqdm==4.68.1
+      - umap-learn==0.5.7

@@ -1,0 +1,81 @@
+--- a/scgpt/tokenizer/gene_tokenizer.py
++++ b/scgpt/tokenizer/gene_tokenizer.py
+@@ -8,8 +8,52 @@
+ import numpy as np
+ import pandas as pd
+ import torch
+-import torchtext.vocab as torch_vocab
+-from torchtext.vocab import Vocab
++
++
++class Vocab:
++    """Minimal torchtext.vocab.Vocab replacement used by scGPT tokenization."""
++
++    def __init__(self, token2idx=None):
++        self.token2idx = dict(token2idx or {})
++        self.idx2token = [None] * len(self.token2idx)
++        for token, idx in self.token2idx.items():
++            self.idx2token[idx] = token
++        self.default_index = None
++        self.vocab = self.token2idx
++
++    def __len__(self):
++        return len(self.idx2token)
++
++    def __contains__(self, token):
++        return token in self.token2idx
++
++    def __getitem__(self, token):
++        if token in self.token2idx:
++            return self.token2idx[token]
++        if self.default_index is not None:
++            return self.default_index
++        raise KeyError(token)
++
++    def __call__(self, tokens):
++        return [self[token] for token in tokens]
++
++    def append_token(self, token):
++        if token in self.token2idx:
++            raise RuntimeError(f"Token {token} already exists")
++        self.insert_token(token, len(self.idx2token))
++
++    def insert_token(self, token, index):
++        if token in self.token2idx:
++            raise RuntimeError(f"Token {token} already exists")
++        self.idx2token.insert(index, token)
++        self.token2idx = {tok: i for i, tok in enumerate(self.idx2token)}
++        self.vocab = self.token2idx
++
++    def set_default_index(self, index):
++        self.default_index = index
++
++    def get_stoi(self):
++        return dict(self.token2idx)
+ 
+ # from transformers.tokenization_utils import PreTrainedTokenizer
+ # from transformers import AutoTokenizer, BertTokenizer
+@@ -58,7 +102,7 @@
+             raise ValueError(
+                 "gene_list_or_vocab must be a list of gene names or a Vocab object."
+             )
+-        super().__init__(_vocab.vocab)
++        super().__init__(_vocab.get_stoi())
+         if default_token is not None and default_token in self:
+             self.set_default_token(default_token)
+ 
+@@ -151,8 +195,12 @@
+                 ordered_dict.update({symbol: min_freq})
+                 ordered_dict.move_to_end(symbol, last=not special_first)
+ 
+-        word_vocab = torch_vocab.vocab(ordered_dict, min_freq=min_freq)
+-        return word_vocab
++        token2idx = {
++            token: idx
++            for idx, (token, freq) in enumerate(ordered_dict.items())
++            if freq >= min_freq
++        }
++        return Vocab(token2idx)
+ 
+     @property
+     def pad_token(self) -> Optional[str]:

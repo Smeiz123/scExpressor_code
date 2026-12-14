@@ -1,0 +1,8 @@
+{
+  "epochs": 2,
+  "batch_size": 42,
+  "learning_rate": 0.00001,
+  "learning_rate_decay": 0.9,
+  "gene_mask_ratio": 0.01,
+  "protein_mask_ratio": 0.5
+}
