@@ -1,5 +1,3 @@
-"""RNA transformer for the scExpressor zero-shot checkpoint."""
-
 import torch
 from torch import Tensor, nn
 
@@ -7,8 +5,6 @@ from .flash_layers import FlashLayer, FlashscGPTGenerator
 
 
 class SpeciesEmbedding(nn.Module):
-    """Frozen gene priors restored from the checkpoint."""
-
     def __init__(self, weight: Tensor):
         super().__init__()
         self.emb = nn.Embedding.from_pretrained(weight)
@@ -18,7 +14,6 @@ class SpeciesEmbedding(nn.Module):
 
 
 class RNAEncoder(nn.Module):
-    """Encode human RNA while preserving the published checkpoint layout."""
 
     def __init__(
         self, ntoken, *, vocab, d_model, nhead, d_hid, nlayers, nlayers_cls,
