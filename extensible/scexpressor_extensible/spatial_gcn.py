@@ -13,13 +13,7 @@ from torch import nn
 
 
 class SpatialGCNLayer(nn.Module):
-    """One cell-cell GCN layer shared across all protein tokens.
-
-    For each protein p, node features are x[:, p, :] over cells in the
-    (possibly neighbor-expanded) batch. The same adjacency is applied to
-    every protein.
-    """
-
+    
     def __init__(self, dim: int, dropout: float = 0.1):
         super().__init__()
         self.linear = nn.Linear(dim, dim)
@@ -70,7 +64,7 @@ def build_global_knn_index(coords: torch.Tensor, k: int = 6) -> torch.Tensor:
     """Build kNN index over **all** cells from spatial coordinates.
 
     Args:
-        coords: [N, D] float tensor (CPU preferred)
+        coords: [N, D] 
         k: number of neighbors excluding self
 
     Returns:
@@ -90,8 +84,6 @@ def build_global_knn_index(coords: torch.Tensor, k: int = 6) -> torch.Tensor:
         return torch.zeros(n, 0, dtype=torch.long)
 
     if not np.isfinite(coords_np).all():
-        # Replace non-finite rows with a far-away sentinel so sklearn can fit;
-        # those cells get arbitrary neighbors and should be rare after alignment.
         bad = ~np.isfinite(coords_np).all(axis=1)
         fill = np.nanmax(np.where(np.isfinite(coords_np), coords_np, np.nan), axis=0)
         if not np.isfinite(fill).all():
@@ -106,10 +98,8 @@ def build_global_knn_index(coords: torch.Tensor, k: int = 6) -> torch.Tensor:
         nn_model = NearestNeighbors(n_neighbors=knn + 1, algorithm="auto")
         nn_model.fit(coords_np)
         _, indices = nn_model.kneighbors(coords_np)
-        # column 0 is self
         knn_idx = indices[:, 1:]
     except Exception:
-        # Fallback: chunked torch cdist (OK for a few thousand cells)
         coords_t = torch.from_numpy(coords_np)
         knn_idx = torch.empty(n, knn, dtype=torch.long)
         chunk = max(1, min(1024, n))
@@ -117,7 +107,6 @@ def build_global_knn_index(coords: torch.Tensor, k: int = 6) -> torch.Tensor:
             end = min(n, start + chunk)
             dist = torch.cdist(coords_t[start:end], coords_t)
             dist[:, start:end].diagonal().fill_(float("inf"))
-            # also mark exact self for other rows
             for i, gi in enumerate(range(start, end)):
                 dist[i, gi] = float("inf")
             _, idx = torch.topk(dist, knn, largest=False, dim=1)
@@ -179,7 +168,6 @@ def build_subgraph_adj_from_knn(
         rows = torch.arange(m).unsqueeze(1).expand_as(local_nbr)
         valid = local_nbr >= 0
         adj[rows[valid], local_nbr[valid]] = 1.0
-        # undirected
         adj = torch.maximum(adj, adj.t())
 
     if self_loop:
@@ -237,7 +225,7 @@ def extract_spatial_coords(adata, spatial_adata=None, logger=None):
     """Extract spatial coordinates aligned to ``adata.obs_names``.
 
     Preference order:
-      1. ``spatial_adata.obsm['spatial']`` (raw/unprocessed spatial h5ad), reindexed
+      1. ``spatial_adata.obsm['spatial']`` 
       2. ``adata.obsm['spatial']``
     """
     obs_names = adata.obs_names
@@ -295,10 +283,8 @@ def _neighbor_pairs(knn_idx: torch.Tensor):
         return np.zeros(0, dtype=np.int64), np.zeros(0, dtype=np.int64)
     src = np.repeat(np.arange(n, dtype=np.int64), k)
     dst = knn_idx.reshape(-1).numpy().astype(np.int64, copy=False)
-    # drop invalid / self
     valid = (dst >= 0) & (dst < n) & (dst != src)
     src, dst = src[valid], dst[valid]
-    # unique undirected edges
     a = np.minimum(src, dst)
     b = np.maximum(src, dst)
     ab = np.stack([a, b], axis=1)
@@ -328,7 +314,6 @@ def morans_i(values, knn_idx: torch.Tensor) -> float:
     denom = float(np.dot(xc, xc))
     if denom <= 1e-12:
         return float("nan")
-    # each undirected edge contributes twice in standard Moran formula with symmetric W
     num = float(np.sum(xc[src] * xc[dst]) * 2.0)
     w_sum = float(2 * src.size)
     return (n / w_sum) * (num / denom)
