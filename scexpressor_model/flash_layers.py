@@ -297,9 +297,7 @@ class FlashLayer(nn.Module):
 
     def _reverse_key_padding_mask(self, src_key_padding_mask):
         """
-        Reverse the true false values of the key padding mask. This is because
-        we follow pytorch rule that the mask is True for padded tokens, but
-        in the inner flash MHA, it assumes the mask is False for padded tokens.
+        Reverse the true false values of the key padding mask. 
         """
         if src_key_padding_mask is None:
             return None
