@@ -465,7 +465,7 @@ def prepare_data(tokenized_gene, tokenized_protein, species, mask_ratio_gene, ma
     }
     return train_data_pt
 
-#测试数据准备
+
 def prepare_data_eval(
     tokenized_gene,
     tokenized_protein,
@@ -477,46 +477,28 @@ def prepare_data_eval(
     mask_value_protein=-1,
     pad_value_protein=0,
 ):
-    """
-    为评估准备数据，将目标蛋白质（通常是新扩展蛋白）设为 mask。
     
-    Args:
-        tokenized_gene: 基因的tokenized数据
-        tokenized_protein: 蛋白质的tokenized数据  
-        target_protein_names: 评估目标蛋白质名称列表
-        species: 物种信息
-        adt_token_dict: 蛋白质token字典，用于查询蛋白质名称 -> vocab_id
-        mask_value_gene: 基因掩码值
-        pad_value_gene: 基因填充值
-        mask_value_protein: 蛋白质掩码值
-        pad_value_protein: 蛋白质填充值
     
-    Returns:
-        eval_data_pt: 评估用的数据字典
-        held_out_proteins: 实际被 mask 的目标蛋白集合
-    """
-    
-    # 对于基因数据，不进行掩码
     input_gene_ids = tokenized_gene["genes"]
     input_gene_values = tokenized_gene["values"]  # 不掩码基因
     target_gene_values = tokenized_gene["values"]
     
-    # 对于蛋白质数据，创建特定的掩码
+    
     input_protein_ids = tokenized_protein["proteins"]
     target_protein_values = tokenized_protein["target_values"]
     protein_valid_mask = tokenized_protein["protein_valid_mask"]
     
     held_out_proteins = [name for name in target_protein_names if name in adt_token_dict]
     
-    # 创建蛋白质掩码 - 克隆目标值
+   
     input_protein_values = target_protein_values.clone()
     
-    # 将目标蛋白质位置设为 mask 值（使用真实 vocab_id，而不是 enumerate）
+    
     for protein_name in held_out_proteins:
         protein_idx = int(adt_token_dict[protein_name])
         input_protein_values[:, protein_idx] = mask_value_protein
     
-    # 设置species值
+    
     species_values = torch.zeros_like(target_gene_values).to(input_gene_ids.dtype) if species == "human" else torch.ones_like(target_gene_values).to(input_gene_ids.dtype)
     
     eval_data_pt = {
@@ -533,7 +515,7 @@ def prepare_data_eval(
     return eval_data_pt, held_out_proteins
 
 
-# 数据集类
+
 class SeqDataset(Dataset):
     def __init__(self, data):
         self.data = data
@@ -547,14 +529,14 @@ class SeqDataset(Dataset):
             item["cell_idx"] = torch.tensor(idx, dtype=torch.long)
         return item
 
-# 数据加载器准备
+
 def prepare_dataloader(data_pt, batch_size, shuffle=False, intra_domain_shuffle=False, drop_last=False, num_workers=0, distributed=False):
     dataset = SeqDataset(data_pt)
     sampler = None
     
     if distributed:
         sampler = DistributedSampler(dataset, shuffle=shuffle, drop_last=False)
-        shuffle = False  # 使用DistributedSampler时，DataLoader的shuffle应该为False
+        shuffle = False  
     
     data_loader = DataLoader(
         dataset=dataset,
