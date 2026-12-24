@@ -316,7 +316,7 @@ class FlashLayer(nn.Module):
         self,
         src: Tensor,  
         src_key_padding_mask: Optional[Tensor] = None,  
-        **kwargs  # 接受其他可能的参数
+        **kwargs  
     ) -> Tensor:
         r"""Pass the input through the encoder layer.
 
@@ -428,22 +428,22 @@ class FlashMHCA(nn.Module):
         # [batch, rna_seq_len, 2*embed_dim] -> [batch, rna_seq_len, 2, num_heads, head_dim]
         gene_kv = rearrange(gene_kv, "b s (two h d) -> b s two h d", two=2, h=self.num_heads)
 
-         #处理 adt_padding_mask 为 None 的情况
+         
         if adt_padding_mask is None:
             adt_padding_mask = torch.ones(batch_size, adt_seq_len, dtype=torch.bool, device=adt_total_embs.device)
         
-        # 处理 gene_padding_mask 为 None 的情况
+        
         if gene_padding_mask is None:
             gene_seq_len = gene_total_embs.shape[1]
             gene_padding_mask = torch.ones(batch_size, gene_seq_len, dtype=torch.bool, device=gene_total_embs.device)
         
         adt_q_unpad, indices_q, cu_seqlens_q, max_seqlen_q, _ = unpad_input(adt_q, adt_padding_mask)
-        # 对 gene_kv 进行正确的 unpad 处理：先展平，再 unpad，再重排
+        
         gene_kv_flat = rearrange(gene_kv, 'b s two h d -> b s (two h d)')
         gene_kv_unpad, indices_kv, cu_seqlens_kv, max_seqlen_kv, _ = unpad_input(gene_kv_flat, gene_padding_mask)
         gene_kv_unpad = rearrange(gene_kv_unpad, 'nnz (two h d) -> nnz two h d', two=2, h=self.num_heads)
     
-        # 在 unpad 之后再 rearrange 到多头格式
+        
         adt_q_unpad = rearrange(adt_q_unpad, "nnz (h d) -> nnz h d", h=self.num_heads)
         
         
@@ -464,7 +464,6 @@ class FlashMHCA(nn.Module):
 
 from torch.nn.modules.transformer import _get_clones
 class FlashscGPTGenerator(nn.Module):
-    # takes in the set of different inputs in an mapping
     r"""A stack of N encoder layers.
 
     Args:
