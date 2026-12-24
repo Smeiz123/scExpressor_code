@@ -51,14 +51,6 @@ def _is_saprot_alignment_key(key: str) -> bool:
 
 
 def apply_saprot_alignment(module, saprot_full, has_saprot, logger=None, rank=0):
-    """Write ``--saprot_embedding_file`` back after checkpoint load.
-
-    Checkpoints such as SaProt_3.2M.pt already contain ``saprot_full`` /
-    ``has_saprot`` with shape (500, 1280). A naive load would replace the
-    expanded table (including new-protein slots 387-394) with the previous
-    stage's empty rows. Original vocab rows in that checkpoint match the
-    expanded file; only the new slots need the file.
-    """
     if saprot_full is None or has_saprot is None:
         if logger is not None and is_main_process(rank):
             logger.warning("No SaProt alignment tensors to restore; skipping.")
