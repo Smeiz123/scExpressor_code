@@ -118,7 +118,7 @@ class GradReverse(Function):
 def grad_reverse(x: torch.Tensor, lambd: float = 1.0) -> torch.Tensor:
     return GradReverse.apply(x, lambd)
 
-# sinusoidal positional embeddings
+
 class Human_RNA_Embedding(nn.Module):
     def __init__(self, weight: Tensor):
         super().__init__()
@@ -197,10 +197,10 @@ class TransformerModel(nn.Module):
                 use_fast_transformer = False
         self.use_fast_transformer = use_fast_transformer
 
-        # TODO: add dropout in the GeneEncoder
+        
         self.encoder = GeneEncoder(ntoken, d_model, padding_idx=vocab[pad_token])
 
-        # Value Encoder, NOTE: the scaling style is also handled in _encode method
+      
         if input_emb_style == "continuous":
             self.value_encoder = ContinuousValueEncoder(d_model, dropout)
         elif input_emb_style == "category":
@@ -209,11 +209,8 @@ class TransformerModel(nn.Module):
                 n_input_bins, d_model, padding_idx=pad_value
             )
         else:
-            self.value_encoder = nn.Identity()  # nn.Softmax(dim=1)
-            # TODO: consider row-wise normalization or softmax
-            # TODO: Correct handle the mask_value when using scaling
-
-        # Batch Encoder
+            self.value_encoder = nn.Identity()  
+           
         if use_batch_labels:
             self.batch_encoder = BatchLabelEncoder(num_batch_labels, d_model)
 
@@ -269,7 +266,7 @@ class TransformerModel(nn.Module):
                 reverse_grad=True,
             )
 
-        self.sim = Similarity(temp=0.5)  # TODO: auto set temp
+        self.sim = Similarity(temp=0.5)  
         self.creterion_cce = nn.CrossEntropyLoss()
         self.human_species_embedding = Human_RNA_Embedding(human_embedding_weight)
         self.mouse_species_embedding = Mouse_RNA_Embedding(mouse_embedding_weight)
@@ -278,7 +275,6 @@ class TransformerModel(nn.Module):
 
     def init_weights(self) -> None:
         initrange = 0.1
-        # TODO: check if this initialization is helpful and shall we apply to all?
         self.encoder.embedding.weight.data.uniform_(-initrange, initrange)
 
     def _encode(
@@ -312,7 +308,7 @@ class TransformerModel(nn.Module):
             batch_label = int(batch_labels[0].item())
             total_embs = self.dsbn(total_embs.permute(0, 2, 1), batch_label).permute(
                 0, 2, 1
-            )  # the batch norm always works on dim 1
+            )  
         elif getattr(self, "bn", None) is not None:
             total_embs = self.bn(total_embs.permute(0, 2, 1)).permute(0, 2, 1)
         #print(f"RNA model total_embs dtype: {total_embs.dtype}")
@@ -374,8 +370,6 @@ class TransformerModel(nn.Module):
             gen_iters(:obj:`int`): number of generation iterations
             batch_labels(:obj:`Tensor`): shape (batch,), optional
         """
-        # TODO: should have a tag indicate the generation mode
-        # TODO: if gen_iters > 1, should have a tag indicate the current iteration
         try:
             self._check_batch_labels(batch_labels)
         except:
@@ -404,7 +398,7 @@ class TransformerModel(nn.Module):
             batch_label = int(batch_labels[0].item())
             total_embs = self.dsbn(total_embs.permute(0, 2, 1), batch_label).permute(
                 0, 2, 1
-            )  # the batch norm always works on dim 1
+            )  
         elif getattr(self, "bn", None) is not None:
             total_embs = self.bn(total_embs.permute(0, 2, 1)).permute(0, 2, 1)
 
@@ -509,7 +503,7 @@ class TransformerModel(nn.Module):
             )
             cell2 = self._get_cell_emb_from_layer(transformer_output2)
 
-            # Gather embeddings from all devices if distributed training
+           
             if dist.is_initialized() and self.training:
                 cls1_list = [
                     torch.zeros_like(cell1) for _ in range(dist.get_world_size())
@@ -520,15 +514,13 @@ class TransformerModel(nn.Module):
                 dist.all_gather(tensor_list=cls1_list, tensor=cell1.contiguous())
                 dist.all_gather(tensor_list=cls2_list, tensor=cell2.contiguous())
 
-                # NOTE: all_gather results have no gradients, so replace the item
-                # of the current rank with the original tensor to keep gradients.
-                # See https://github.com/princeton-nlp/SimCSE/blob/main/simcse/models.py#L186
+                
                 cls1_list[dist.get_rank()] = cell1
                 cls2_list[dist.get_rank()] = cell2
 
                 cell1 = torch.cat(cls1_list, dim=0)
                 cell2 = torch.cat(cls2_list, dim=0)
-            # TODO: should detach the second run cls2? Can have a try
+           
             cos_sim = self.sim(cell1.unsqueeze(1), cell2.unsqueeze(0))  # (batch, batch)
             labels = torch.arange(cos_sim.size(0)).long().to(cell1.device)
             output["loss_cce"] = self.creterion_cce(cos_sim, labels)
@@ -548,16 +540,12 @@ class TransformerModel(nn.Module):
             if self.explicit_zero_prob:
                 output["mvc_zero_probs"] = mvc_output["zero_probs"]
         if ECS:
-            # Here using customized cosine similarity instead of F.cosine_similarity
-            # to avoid the pytorch issue of similarity larger than 1.0, pytorch # 78064
-            # normalize the embedding
             cell_emb_normed = F.normalize(cell_emb, p=2, dim=1)
             cos_sim = torch.mm(cell_emb_normed, cell_emb_normed.t())  # (batch, batch)
 
-            # mask out diagnal elements
+         
             mask = torch.eye(cos_sim.size(0)).bool().to(cos_sim.device)
             cos_sim = cos_sim.masked_fill(mask, 0.0)
-            # only optimize positive similarities
             cos_sim = F.relu(cos_sim)
 
             output["loss_ecs"] = torch.mean(1 - (cos_sim - self.ecs_threshold) ** 2)
@@ -681,7 +669,7 @@ class FastTransformerEncoderWrapper(nn.Module):
 
         seq_len = src.shape[1]
         num_paddings = src_key_padding_mask.sum(dim=1)
-        actual_seq_len = seq_len - num_paddings  # (N,)
+        actual_seq_len = seq_len - num_paddings 
         length_mask = LengthMask(actual_seq_len, max_len=seq_len, device=src.device)
 
         if src_key_padding_mask[length_mask.bool_matrix].sum() != 0:
@@ -759,7 +747,7 @@ class FlashTransformerEncoderLayer(nn.Module):
         batch_first=True,
         device=None,
         dtype=None,
-        norm_scheme="post",  # "pre" or "post"
+        norm_scheme="post",  
     ) -> None:
         factory_kwargs = {"device": device, "dtype": dtype}
         super().__init__()
@@ -770,10 +758,10 @@ class FlashTransformerEncoderLayer(nn.Module):
             attention_dropout=dropout,
             **factory_kwargs,
         )
-        # Version compatibility workaround
+        
         if not hasattr(self.self_attn, "batch_first"):
             self.self_attn.batch_first = batch_first
-        # Implementation of Feedforward model
+        
         self.linear1 = nn.Linear(d_model, dim_feedforward, **factory_kwargs)
         self.dropout = nn.Dropout(dropout)
         self.linear2 = nn.Linear(dim_feedforward, d_model, **factory_kwargs)
@@ -823,12 +811,10 @@ class FlashTransformerEncoderLayer(nn.Module):
             raise ValueError("FlashTransformerEncoderLayer does not support src_mask")
 
         if not src_key_padding_mask.any().item():
-            # no padding tokens in src
             src_key_padding_mask_ = None
         else:
             if src_key_padding_mask.dtype != torch.bool:
                 src_key_padding_mask = src_key_padding_mask.bool()
-            # NOTE: the FlashMHA uses mask 0 for padding tokens, which is the opposite
             src_key_padding_mask_ = ~src_key_padding_mask
 
         if self.norm_scheme == "pre":
@@ -910,10 +896,7 @@ class ContinuousValueEncoder(nn.Module):
         Args:
             x: Tensor, shape [batch_size, seq_len]
         """
-        # TODO: test using actual embedding layer if input is categorical
-        # expand last dimension
         x = x.unsqueeze(-1)
-        # clip x to [-inf, max_value]
         x = torch.clamp(x, max=self.max_value)
         x = self.activation(self.linear1(x))
         x = self.linear2(x)
@@ -1009,11 +992,6 @@ class ExprDecoder(nn.Module):
         zero_logits = self.zero_logit(x).squeeze(-1)  # (batch, seq_len)
         zero_probs = torch.sigmoid(zero_logits)
         return dict(pred=pred_value, zero_probs=zero_probs)
-        # TODO: note that the return currently is only for training. Since decoder
-        # is not used in the test setting for the integration task, the eval/inference
-        # logic is not implemented yet. However, remember to implement it when
-        # the decoder is used in any test setting. The inference logic will need
-        # to sample from the bernoulli distribution with the zero_probs.
 
 
 class ClsDecoder(nn.Module):
@@ -1029,7 +1007,6 @@ class ClsDecoder(nn.Module):
         activation: callable = nn.ReLU,
     ):
         super().__init__()
-        # module list
         self._decoder = nn.ModuleList()
         for i in range(nlayers - 1):
             self._decoder.append(nn.Linear(d_model, d_model))
@@ -1153,7 +1130,6 @@ class AdversarialDiscriminator(nn.Module):
         reverse_grad: bool = False,
     ):
         super().__init__()
-        # module list
         self._decoder = nn.ModuleList()
         for i in range(nlayers - 1):
             self._decoder.append(nn.Linear(d_model, d_model))
