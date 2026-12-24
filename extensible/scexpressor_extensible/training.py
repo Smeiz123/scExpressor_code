@@ -1,5 +1,3 @@
-"""Fine-tune the pretrained model, then train the spatial refinement module."""
-
 import json
 import os
 
@@ -18,7 +16,6 @@ def zero_loss_like(reference):
     return reference.sum() * 0.0
 
 def param_group_name(param_name: str) -> str:
-    """Classify CombinedModel parameter into spatial_gcn / decoder / backbone."""
     name = param_name
     if name.startswith("module."):
         name = name[len("module.") :]
@@ -30,11 +27,6 @@ def param_group_name(param_name: str) -> str:
 
 
 def stage_spatial_gcn_enabled(use_spatial_gcn, stage):
-    """Whether this stage runs Spatial GCN + neighbor expansion.
-
-    Stage 1 bypasses GCN (original scExpressor). Stage 2/3 and unstaged
-    (``stage is None``) keep the CLI flag.
-    """
     if not use_spatial_gcn:
         return False
     return stage != 1
@@ -76,7 +68,6 @@ def apply_finetune_stage(model, stage: int, logger=None, rank=0):
 
 
 def build_stage_optimizer(model, stage, lr_backbone, lr_new, eps=1e-4):
-    """Build Adam with differential LRs for Spatial GCN vs original scExpressor."""
     actual = get_model(model)
     groups = {"spatial_gcn": [], "decoder": [], "backbone": []}
     for name, param in actual.named_parameters():
@@ -97,7 +88,6 @@ def build_stage_optimizer(model, stage, lr_backbone, lr_new, eps=1e-4):
 
 
 def rebuild_stage_runtime(model, stage, lr_backbone, lr_spatial, amp_eps, logger, rank):
-    """Apply freeze mask and rebuild optimizer/scheduler/warmup for a stage."""
     apply_finetune_stage(model, stage, logger=logger, rank=rank)
     optimizer = build_stage_optimizer(
         model, stage, lr_backbone=lr_backbone, lr_new=lr_spatial, eps=amp_eps
@@ -134,7 +124,7 @@ def set_warmup_lrs(optimizer, base_lrs, global_step, warmup_steps):
         group["lr"] = base_lr * scale
     return scale
 
-# 训练函数
+
 def train(
     model,
     loader,
@@ -185,7 +175,7 @@ def train(
         target_protein_values = batch_data["target_protein_values"].to(device)
         protein_valid_mask = batch_data["protein_valid_mask"].to(device)
 
-        # 获取实际的模型对象（处理DDP包装）
+        
         actual_model = get_model(model)
         with torch.cuda.amp.autocast():
             embedding_output = actual_model.rna_model.encoder.embedding(input_gene_ids)
@@ -248,7 +238,7 @@ def train(
         else:
             loss_adt_mse = zero_loss_like(adt_to_out)
             loss_adt_quantile = zero_loss_like(adt_to_out)
-        #TODO check if it is useful to include quantile loss
+        
         loss = loss_mlm + loss_adt_mse + loss_adt_quantile
 
         if torch.isnan(loss).any() or torch.isinf(loss).any():
@@ -344,14 +334,14 @@ def fit_spatial(
         if is_main_process(rank):
             logger.info(f"Epoch {epoch}/{args.epochs} (stage {current_stage or 'all'})")
 
-        # 为每个分布式 sampler 设置不同且可复现的 epoch。
+        
         for dataset_idx, entry in enumerate(train_entries):
             if distributed and hasattr(entry["loader"].sampler, "set_epoch"):
                 entry["loader"].sampler.set_epoch(
                     epoch * len(train_entries) + dataset_idx
                 )
 
-        # 不拼接数据；每个 epoch 随机数据集顺序，依次更新同一模型。
+        
         dataset_order = np.random.RandomState(args.seed + epoch).permutation(
             len(train_entries)
         )
@@ -675,7 +665,6 @@ def fit_spatial(
         scheduler.step()
 
     # Restore the checkpoint selected only by the training-derived
-    # validation split, then evaluate the held-out test set exactly once.
     if distributed:
         dist.barrier()
     if not best_epoch or not os.path.exists(best_model_path):
