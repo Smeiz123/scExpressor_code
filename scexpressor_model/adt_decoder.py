@@ -1,5 +1,3 @@
-"""ADT decoder with protein interaction and RNA cross-attention."""
-
 import torch
 from torch import Tensor, nn
 
@@ -7,10 +5,7 @@ from .flash_layers import FlashMHCA, FlashMHA
 
 
 class ProteinGNNLayer(nn.Module):
-    """
-    GNN layer for protein-protein interaction network.
-    Since PPI edges are pre-processed, all nodes are guaranteed to be in the protein set.
-    """
+    
     def __init__(self, dim, protein_name_to_idx, ppi_edges_file, use_self_loops=True, dropout=0.1):
         super().__init__()
         self.dim = dim
@@ -50,7 +45,7 @@ class ProteinGNNLayer(nn.Module):
 
         # D^(-1/2) * A * D^(-1/2)
         degree = adj.sum(dim=1, keepdim=True)
-        degree = torch.clamp(degree, min=1.0)  # Avoid division by zero
+        degree = torch.clamp(degree, min=1.0)  
         degree_inv_sqrt = torch.pow(degree, -0.5)
         adj_normalized = degree_inv_sqrt * adj * degree_inv_sqrt
 
