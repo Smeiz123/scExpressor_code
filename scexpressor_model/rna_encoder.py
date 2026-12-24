@@ -27,7 +27,7 @@ class RNAEncoder(nn.Module):
         )
         self.transformer_encoder = FlashscGPTGenerator(encoder_layer, nlayers)
 
-        # The full checkpoint includes these training heads and species weights.
+        
         self.decoder = ExpressionHead(d_model)
         self.cls_decoder = ClassificationHead(d_model, nlayers_cls)
         self.human_species_embedding = SpeciesEmbedding(human_embedding_weight)
