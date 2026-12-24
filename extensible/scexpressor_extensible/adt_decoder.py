@@ -248,7 +248,6 @@ class ContinuousValueEncoder(nn.Module):
         Args:
             x: Tensor, shape [batch_size, seq_len]
         """
-        # TODO: test using actual embedding layer if input is categorical
         # expand last dimension
         x = x.unsqueeze(-1)
         # clip x to [-inf, max_value]
@@ -297,7 +296,6 @@ class PerformerLM_ADT(nn.Module):
         saprot_full=None,
         has_saprot=None,
         saprot_dim=1280,
-        # Spatial cell-cell GCN (after cross-attn, before decoder)
         use_spatial_gcn=False,
         spatial_gcn_layers=1,
     ):
@@ -319,7 +317,7 @@ class PerformerLM_ADT(nn.Module):
         self.register_buffer("saprot_full", saprot_full.float())
         self.register_buffer("has_saprot", has_saprot.bool())
         
-        # Self-attention blocks: depth个(self-attn -> ff)块
+        # Self-attention blocks:
         self.self_attn_layers = nn.ModuleList()
         for _ in range(depth):
             self.self_attn_layers.append(nn.ModuleList([
@@ -327,7 +325,7 @@ class PerformerLM_ADT(nn.Module):
                 FeedForward(dim, ff_mult, ff_dropout)
             ]))
         
-        # Cross-attention blocks: depth个(cross-attn -> ff)块
+        # Cross-attention blocks
         self.cross_attn_layers = nn.ModuleList()
         for _ in range(depth):
             self.cross_attn_layers.append(nn.ModuleList([
@@ -353,7 +351,7 @@ class PerformerLM_ADT(nn.Module):
 
         self.value_encoder = ContinuousValueEncoder(dim, dropout = emb_dropout, max_value = 512)
         
-        # Add GNN layer if enabled
+      
         self.use_gnn = use_gnn
         if use_gnn and protein_name_to_idx is not None and ppi_edges_file is not None:
             self.gnn_layer = ProteinGNNLayer(
@@ -422,7 +420,7 @@ class PerformerLM_ADT(nn.Module):
             x = x.masked_fill(~protein_valid_mask.unsqueeze(-1), 0.0)
         
         all_attentions = []
-        # 先处理所有self-attention块
+       
         for self_attn_block, ff_block in self.self_attn_layers:
             x = self_attn_block(
                 x,
@@ -434,7 +432,7 @@ class PerformerLM_ADT(nn.Module):
             if protein_valid_mask is not None:
                 x = x.masked_fill(~protein_valid_mask.unsqueeze(-1), 0.0)
         
-        # 然后处理所有cross-attention块
+      
         for cross_attn_block, ff_block in self.cross_attn_layers:
             x = cross_attn_block(
                 x,
@@ -450,7 +448,7 @@ class PerformerLM_ADT(nn.Module):
         if protein_valid_mask is not None:
             x = x.masked_fill(~protein_valid_mask.unsqueeze(-1), 0.0)
 
-        # Step 5: Spatial cell-cell GCN on protein-token embeddings before decoder
+        
         if self.spatial_gcn is not None and spatial_adj is not None:
             if spatial_adj.shape[0] != x.shape[0] or spatial_adj.shape[1] != x.shape[0]:
                 raise ValueError(
@@ -474,7 +472,6 @@ class BLIP_Pretrain(nn.Module):
                  g2v_position_emb=True,
                  embed_dim=512,
                  depth=3,
-                 # GNN parameters
                  use_gnn=True,
                  protein_name_to_idx=None,
                  ppi_edges_file=None,
@@ -495,7 +492,6 @@ class BLIP_Pretrain(nn.Module):
             g2v_position_emb=g2v_position_emb,
             causal=False,
             cross_attend=True,
-            # Pass GNN parameters
             use_gnn=use_gnn,
             protein_name_to_idx=protein_name_to_idx,
             ppi_edges_file=ppi_edges_file,
